@@ -14,7 +14,7 @@ import java.sql.Statement;
  */
 public final class DatabaseConnection {
 
-    private static final String URL = "jdbc:sqlite:data/rescuelink.db";
+    private static final String DEFAULT_URL = "jdbc:sqlite:data/rescuelink.db";
 
     /** A unit of database work that may throw SQLException. */
     @FunctionalInterface
@@ -34,7 +34,7 @@ public final class DatabaseConnection {
     public static Connection getConnection() throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
         config.setBusyTimeout(5000);
-        Connection conn = DriverManager.getConnection(URL, config.toProperties());
+        Connection conn = DriverManager.getConnection(System.getProperty("rescuelink.database.url", DEFAULT_URL), config.toProperties());
         try (Statement st = conn.createStatement()) {
             st.execute("PRAGMA foreign_keys = ON;");
         } catch (SQLException e) {

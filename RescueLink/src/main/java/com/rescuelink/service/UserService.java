@@ -31,7 +31,7 @@ public class UserService {
     // ------------------------------------------------- setup and registration
 
     public boolean needsFirstAdministrator() {
-        return !userDao.activeAdministratorExists();
+        return !userDao.hasAnyUsers();
     }
 
     public User createFirstAdministrator(String fullName, String username, String password, String contact)
@@ -50,6 +50,9 @@ public class UserService {
             throws AuthException {
         if (role == null) {
             throw new AuthException("Please choose a role.");
+        }
+        if (role == Role.ADMINISTRATOR) {
+            throw new AuthException("Administrator accounts cannot be self-registered.");
         }
         NewAccount account = buildAccount(fullName, username, password, contact, role, AccountStatus.PENDING);
         return userDao.register(account);
@@ -116,6 +119,8 @@ public class UserService {
     public boolean canManageUsers(User user) {
         return user != null && user.hasPermission(Permission.MANAGE_USERS);
     }
+
+    public void updateProfile(User actor,String fullName,String contact)throws AuthException{userDao.updateProfile(actor,validateFullName(fullName),validateContact(contact));}
 
     // ---------------------------------------------------------- validation
 

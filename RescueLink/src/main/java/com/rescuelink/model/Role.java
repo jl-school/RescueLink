@@ -20,7 +20,7 @@ public enum Role {
     RESPONSE_PERSONNEL("Disaster Response Personnel",
             "Creates and updates incident reports, records rescue requests, and updates response status.",
             Permission.MANAGE_INCIDENTS, Permission.MANAGE_REQUESTS, Permission.SUBMIT_REQUEST,
-            Permission.VIEW_HOUSEHOLDS, Permission.VIEW_EVACUATION),
+            Permission.VIEW_HOUSEHOLDS, Permission.MANAGE_EVACUATION, Permission.VIEW_EVACUATION),
 
     RELIEF_COORDINATOR("Relief Coordinator",
             "Records donations and relief stock, records distributions, and reviews inventory and low-stock alerts.",

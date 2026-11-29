@@ -2,6 +2,7 @@ package com.rescuelink.ui;
 
 import com.rescuelink.dao.DataAccessException;
 import com.rescuelink.model.User;
+import com.rescuelink.model.AccessDeniedException;
 import com.rescuelink.service.UserService;
 import com.rescuelink.util.DateTimeUtil;
 
@@ -32,7 +33,6 @@ public abstract class RoleMenu {
         while (true) {
             TerminalUi.banner("YOUR RESCUELINK", user.fullName() + "  |  " + user.role().getDisplayName());
             System.out.println("  " + user.role().getDescription());
-            System.out.println("  Role modules for households, incidents and relief are coming soon.");
             System.out.println();
             System.out.println("  1  View my profile");
             List<String> options = roleOptions(user);
@@ -53,6 +53,8 @@ public abstract class RoleMenu {
                 }
             } catch (DataAccessException e) {
                 System.out.println("Error: " + e.getMessage());
+            } catch (IllegalArgumentException | AccessDeniedException e) {
+                System.out.println("Could not complete that action: " + e.getMessage());
             }
         }
     }
@@ -68,5 +70,9 @@ public abstract class RoleMenu {
         System.out.printf("  %-14s %s%n", "Account", TerminalUi.status(user.accountStatus().name()));
         System.out.printf("  %-14s %s%n", "Member since", DateTimeUtil.format(user.createdAt()));
         System.out.println("\n  Thank you for being part of your local response network.");
+        if(input.readYesNo("Edit your profile details?")){
+            try{userService.updateProfile(user,input.readLine("Full name: "),input.readLine("Contact details (optional): "));System.out.println("Profile updated. Sign out and back in to refresh the displayed name.");}
+            catch(com.rescuelink.service.AuthException e){System.out.println("Profile update failed: "+e.getMessage());}
+        }
     }
 }

@@ -37,17 +37,23 @@ public class UserDao {
         if (account.status() != AccountStatus.PENDING) {
             throw new IllegalArgumentException("Self-registration must create a PENDING account.");
         }
+        if (account.role() == Role.ADMINISTRATOR) {
+            throw new IllegalArgumentException("Administrator accounts can only be created through first-run setup or by an administrator.");
+        }
         return DatabaseConnection.inTransaction(conn -> insertAndLog(conn, account, "ACCOUNT_REGISTERED"));
     }
 
-    /** First-run setup: only allowed while no ACTIVE administrator exists. */
+    /** First-run setup: only allowed while the database contains no accounts. */
     public User createFirstAdministrator(NewAccount account) {
         if (account.role() != Role.ADMINISTRATOR || account.status() != AccountStatus.ACTIVE) {
             throw new IllegalArgumentException("First administrator must be an ACTIVE administrator account.");
         }
         return DatabaseConnection.inTransaction(conn -> {
-            if (activeAdministratorExists(conn)) {
-                throw new IllegalStateException("An active administrator already exists.");
+            try (PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM Users LIMIT 1");
+                 ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalStateException("First-run administrator setup is only available for an empty database.");
+                }
             }
             return insertAndLog(conn, account, "ADMIN_SETUP");
         });
@@ -82,6 +88,15 @@ public class UserDao {
         return DatabaseConnection.withConnection(this::activeAdministratorExists);
     }
 
+    public boolean hasAnyUsers() {
+        return DatabaseConnection.withConnection(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM Users LIMIT 1");
+                 ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        });
+    }
+
     public List<User> getAllUsers(User actor) {
         return DatabaseConnection.withConnection(conn -> {
             requirePermission(conn, actor, Permission.MANAGE_USERS);
@@ -109,6 +124,8 @@ public class UserDao {
 
     // ---------------------------------------------------------------- update
 
+    public void updateProfile(User actor,String fullName,String contact){DatabaseConnection.inTransaction(conn->{if(actor==null)throw new AccessDeniedException("You are not logged in.");User fresh=findById(conn,actor.userId()).orElseThrow(()->new AccessDeniedException("Your account no longer exists."));if(fresh.accountStatus()!=AccountStatus.ACTIVE)throw new AccessDeniedException("Your account is not active.");try(PreparedStatement ps=conn.prepareStatement("UPDATE Users SET full_name=?,contact_details=? WHERE user_id=?")){ps.setString(1,fullName);ps.setString(2,contact);ps.setInt(3,fresh.userId());ps.executeUpdate();}activityLogDao.record(conn,fresh.userId(),"PROFILE_UPDATED","Users",fresh.userId(),"User updated their profile details.");return null;});}
+
     /** Activates or deactivates an account (soft delete). Logged in ActivityLogs. */
     public void updateAccountStatus(User actor, int targetUserId, AccountStatus newStatus) {
         if (newStatus == AccountStatus.PENDING) {
@@ -123,6 +140,10 @@ public class UserDao {
             }
             if (target.accountStatus() == newStatus) {
                 throw new IllegalStateException("That account is already " + newStatus + ".");
+            }
+            if (target.role() == Role.ADMINISTRATOR && target.accountStatus() == AccountStatus.ACTIVE
+                    && newStatus != AccountStatus.ACTIVE && countActiveAdministrators(conn) <= 1) {
+                throw new IllegalStateException("The last active administrator cannot be deactivated.");
             }
             try (PreparedStatement ps = conn.prepareStatement(
                     "UPDATE Users SET account_status = ? WHERE user_id = ?")) {
@@ -151,6 +172,11 @@ public class UserDao {
             }
             if (target.role() == role && target.accountStatus() == status) {
                 throw new IllegalStateException("The account already has that role and status.");
+            }
+            if (target.role() == Role.ADMINISTRATOR && target.accountStatus() == AccountStatus.ACTIVE
+                    && (role != Role.ADMINISTRATOR || status != AccountStatus.ACTIVE)
+                    && countActiveAdministrators(conn) <= 1) {
+                throw new IllegalStateException("The last active administrator cannot lose administrator access.");
             }
 
             String sql = "UPDATE Users SET role = ?, account_status = ? WHERE user_id = ?";
@@ -253,6 +279,17 @@ public class UserDao {
             ps.setString(2, AccountStatus.ACTIVE.name());
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
+            }
+        }
+    }
+
+    private int countActiveAdministrators(Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT COUNT(*) FROM Users WHERE role = ? AND account_status = ?")) {
+            ps.setString(1, Role.ADMINISTRATOR.name());
+            ps.setString(2, AccountStatus.ACTIVE.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
             }
         }
     }

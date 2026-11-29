@@ -116,7 +116,9 @@ public class Authentication {
 
     private void register() {
         TerminalUi.banner("CREATE ACCOUNT", "Choose how you participate in community response");
-        Role[] roles = Role.values();
+        Role[] roles = java.util.Arrays.stream(Role.values())
+                .filter(role -> role != Role.ADMINISTRATOR)
+                .toArray(Role[]::new);
         for (int i = 0; i < roles.length; i++) {
             System.out.println("  " + (i + 1) + "  " + roles[i].getDisplayName());
         }

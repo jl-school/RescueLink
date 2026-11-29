@@ -45,6 +45,7 @@ public final class DatabaseInitializer {
                 vulnerability_level TEXT NOT NULL DEFAULT 'LOW'
                                     CHECK (vulnerability_level IN ('LOW','MODERATE','HIGH')),
                 registered_by       INTEGER NOT NULL REFERENCES Users(user_id),
+                resident_user_id    INTEGER UNIQUE REFERENCES Users(user_id),
                 CHECK (num_seniors <= member_count AND num_pwd <= member_count
                        AND num_children <= member_count AND num_pregnant <= member_count)
             )
@@ -54,6 +55,8 @@ public final class DatabaseInitializer {
                 incident_id        INTEGER PRIMARY KEY AUTOINCREMENT,
                 reported_by        INTEGER NOT NULL REFERENCES Users(user_id),
                 incident_type      TEXT NOT NULL,
+                priority           TEXT NOT NULL DEFAULT 'MEDIUM'
+                                   CHECK (priority IN ('LOW','MEDIUM','HIGH','CRITICAL')),
                 location           TEXT NOT NULL,
                 description        TEXT,
                 reported_at        TEXT NOT NULL DEFAULT (datetime('now','localtime')),
@@ -157,6 +160,16 @@ public final class DatabaseInitializer {
         try (Connection conn = DatabaseConnection.getConnection(); Statement st = conn.createStatement()) {
             for (String sql : SCHEMA) {
                 st.execute(sql);
+            }
+            try (var rs = st.executeQuery("PRAGMA table_info(Households)")) {
+                boolean hasResidentUser = false;
+                while (rs.next()) hasResidentUser |= "resident_user_id".equalsIgnoreCase(rs.getString("name"));
+                if (!hasResidentUser) st.execute("ALTER TABLE Households ADD COLUMN resident_user_id INTEGER REFERENCES Users(user_id)");
+            }
+            try (var rs = st.executeQuery("PRAGMA table_info(Incidents)")) {
+                boolean hasPriority = false;
+                while (rs.next()) hasPriority |= "priority".equalsIgnoreCase(rs.getString("name"));
+                if (!hasPriority) st.execute("ALTER TABLE Incidents ADD COLUMN priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK (priority IN ('LOW','MEDIUM','HIGH','CRITICAL'))");
             }
         } catch (SQLException e) {
             throw new DataAccessException("Could not initialize the database: " + e.getMessage(), e);
