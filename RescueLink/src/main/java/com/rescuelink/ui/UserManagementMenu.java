@@ -13,7 +13,6 @@ import java.util.Locale;
 /** Administrator-only screens for reviewing registrations and managing account access. */
 public class UserManagementMenu {
 
-    private static final String TABLE_BORDER = "+-------+-----------------+--------------+------------+";
 
     private final UserService userService;
     private final ConsoleInput input;
@@ -198,21 +197,13 @@ public class UserManagementMenu {
 
     private void printUsers(String title, List<User> users) {
         TerminalUi.section(title + " (" + users.size() + " record(s))");
-        System.out.println(TABLE_BORDER);
-        System.out.printf("| %-5s | %-15s | %-12s | %-10s |%n",
-                "ID", "USERNAME", "ROLE", "STATUS");
-        System.out.println(TABLE_BORDER);
-
         if (users.isEmpty()) {
-            System.out.printf("| %-5s | %-15s | %-12s | %-10s |%n",
-                    "-", "No records", "", "");
+            ConsoleTable.print(List.of("ID", "USERNAME", "ROLE", "STATUS"), List.of(List.of("-", "No records", "", "")));
         } else {
-            for (User user : users) {
-                System.out.printf("| %-5s | %-15s | %-12s | %-10s |%n",
-                        user.userId(), truncate(user.username(), 15), roleCode(user), statusCode(user));
-            }
+            ConsoleTable.print(List.of("ID", "USERNAME", "ROLE", "STATUS"),
+                    users.stream().map(user -> List.of(Integer.toString(user.userId()), user.username(),
+                            roleCode(user), statusCode(user))).toList());
         }
-        System.out.println(TABLE_BORDER);
         System.out.println("Role codes: ADMIN = System Administrator / Barangay Official, "
                 + "RESPONDER = Disaster Response Personnel, RELIEF = Relief Coordinator, "
                 + "RESIDENT = Resident / Requester.");
@@ -240,7 +231,4 @@ public class UserManagementMenu {
         };
     }
 
-    private static String truncate(String text, int max) {
-        return text.length() <= max ? text : text.substring(0, max - 3) + "...";
-    }
 }

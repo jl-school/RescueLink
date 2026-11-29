@@ -52,9 +52,7 @@ final class AuditLogMenu {
             System.out.println("  No audit log entries were found.");
             return;
         }
-        System.out.printf("  %-5s | %-8s | %-18s | %-35s | %-20s%n",
-                "LOG ID", "USER ID", "ACTION", "DESCRIPTION", "TIMESTAMP");
-        System.out.println("  " + "-".repeat(102));
+        List<List<String>> rows = new java.util.ArrayList<>();
         for (ActivityLog log : logs) {
             String description = log.username() + ": "
                     + (log.changeSummary() == null ? "" : log.changeSummary());
@@ -62,16 +60,10 @@ final class AuditLogMenu {
                 description += " [" + log.affectedTable()
                         + (log.affectedRecordId() == null ? "" : " #" + log.affectedRecordId()) + "]";
             }
-            System.out.printf("  %-5d | %-8d | %-18s | %-35s | %-20s%n",
-                    log.logId(), log.userId(), fit(log.actionType(), 18), fit(description, 35),
-                    DateTimeUtil.format(log.timestamp()));
+            rows.add(List.of(Integer.toString(log.logId()), Integer.toString(log.userId()),
+                    log.actionType(), description, DateTimeUtil.format(log.timestamp())));
         }
+        ConsoleTable.print(List.of("LOG ID", "USER ID", "ACTION", "DESCRIPTION", "TIMESTAMP"), rows);
     }
 
-    private String fit(String value, int width) {
-        if (value == null) {
-            return "";
-        }
-        return value.length() <= width ? value : value.substring(0, width - 1) + "…";
-    }
 }
