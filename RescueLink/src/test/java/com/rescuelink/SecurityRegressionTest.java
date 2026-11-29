@@ -178,6 +178,35 @@ class SecurityRegressionTest {
     }
 
     @Test
+    void evacuationAndReliefPermissionsMatchProposalRoles() throws AuthException {
+        User admin=service.createFirstAdministrator("Admin User","admin1","Strongpass1",null);
+        User responderPending=service.register("Responder User","responder1","Strongpass2",Role.RESIDENT,null);
+        User reliefPending=service.register("Relief User","relief1","Strongpass3",Role.RESIDENT,null);
+        service.updateUserRoleAndStatus(admin,responderPending.userId(),"RESPONSE_PERSONNEL","ACTIVE");
+        service.updateUserRoleAndStatus(admin,reliefPending.userId(),"RELIEF_COORDINATOR","ACTIVE");
+        User responder=users.findByUsername("responder1").orElseThrow();
+        User coordinator=users.findByUsername("relief1").orElseThrow();
+        int household=response.registerHousehold(admin,"Family Head","Purok 1",null,2,0,0,0,0,"LOW",null);
+        int center=evacuation.createCenter(admin,"Town Hall","Main Road",10,null);
+
+        assertTrue(responder.hasPermission(com.rescuelink.model.Permission.VIEW_EVACUATION));
+        assertFalse(responder.hasPermission(com.rescuelink.model.Permission.MANAGE_EVACUATION));
+        assertEquals(1,evacuation.centers(responder).size());
+        assertThrows(com.rescuelink.model.AccessDeniedException.class,
+                ()->evacuation.createCenter(responder,"Second Center","North Road",10,null));
+        assertThrows(com.rescuelink.model.AccessDeniedException.class,
+                ()->evacuation.updateCenter(responder,center,"Town Hall","Main Road",10,"CLOSED",null));
+        assertThrows(com.rescuelink.model.AccessDeniedException.class,
+                ()->evacuation.checkIn(responder,household,center,1));
+
+        assertTrue(coordinator.hasPermission(com.rescuelink.model.Permission.MANAGE_INVENTORY));
+        assertFalse(coordinator.hasPermission(com.rescuelink.model.Permission.VIEW_EVACUATION));
+        assertThrows(com.rescuelink.model.AccessDeniedException.class,()->evacuation.centers(coordinator));
+        assertThrows(com.rescuelink.model.AccessDeniedException.class,()->evacuation.activeRecords(coordinator));
+        assertTrue(relief.items(coordinator).isEmpty());
+    }
+
+    @Test
     void existingHouseholdSchemaIsMigratedWithoutDroppingData() throws Exception {
         Path legacy=tempDir.resolve("legacy.db");
         try(var c=DriverManager.getConnection("jdbc:sqlite:"+legacy);Statement s=c.createStatement()){
